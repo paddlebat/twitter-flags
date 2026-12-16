@@ -146,7 +146,16 @@ window.XF = window.XF || {};
     badge.classList.add('xf-badge--fit');
     const svg = ref && (ref.matches('svg') ? ref : ref.querySelector('svg'));
     const h = svg ? svg.getBoundingClientRect().height : 0;
-    if (h) { const px = `${Math.round(h * 0.88)}px`; badge.style.width = px; badge.style.height = px; }
+    if (h) { const px = `${Math.round(h * 0.78)}px`; badge.style.width = px; badge.style.height = px; }
+    // Line its centre up with the check's once both are laid out; the row
+    // may align by baseline, which drops a plain circle below the check.
+    if (svg) requestAnimationFrame(() => {
+      if (!badge.isConnected || !svg.isConnected) return;
+      const a = svg.getBoundingClientRect();
+      const b = badge.getBoundingClientRect();
+      const dy = Math.round((a.top + a.height / 2) - (b.top + b.height / 2));
+      if (dy) badge.style.transform = `translateY(${dy}px)`;
+    });
   }
 
   // Where the badge goes: after the verified check if one directly follows
