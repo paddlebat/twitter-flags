@@ -18,6 +18,9 @@
   text-decoration: none;
 }
 .xf-badge svg { display: block; }
+/* Redesign: sized to match the verified check; default to the text size. */
+.xf-badge--fit { width: 0.95em; height: 0.95em; margin: 0 0 0 3px; vertical-align: middle; flex-shrink: 0; }
+.xf-badge--fit svg { width: 100%; height: 100%; }
 .xf-badge:hover { filter: brightness(1.15); }
 
 /* "Flag account" item cloned into X's … menu. X applies hover via JS, so we add our own. */

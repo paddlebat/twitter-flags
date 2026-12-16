@@ -59,6 +59,15 @@ window.XF = window.XF || {};
     if (!entry) return;
     const badge = makeBadge(entry);
     const a = anchorForBadge(group, handle);
+    // Redesign post header: the verified check sits inside the name link,
+    // after the name. Put the badge right after it, at the same size.
+    const v = a && group.matches('[id$="-author"]') && a.querySelector(VERIFIED);
+    if (v) {
+      fitTo(badge, v);
+      v.insertAdjacentElement('afterend', badge);
+      return;
+    }
+    if (a && group.matches('[id$="-author"]')) fitTo(badge, null);
     if (a) {
       // The name link's first child is the flex row holding the name and the
       // verified check. Appending there keeps the badge on the same line.
@@ -110,7 +119,9 @@ window.XF = window.XF || {};
       next.remove();
     }
     if (!entry) return;
-    at.insertAdjacentElement('afterend', makeBadge(entry));
+    const badge = makeBadge(entry);
+    if (at !== a) fitTo(badge, at);
+    at.insertAdjacentElement('afterend', badge);
   }
 
   // A display-name link for the same handle within a few levels up.
@@ -125,6 +136,17 @@ window.XF = window.XF || {};
       }
     }
     return false;
+  }
+
+  const VERIFIED = '[aria-label="Verified account"][role="button"], [aria-label="Verified account"]';
+
+  // Size a redesign badge to sit evenly beside the verified check (whose
+  // rosette is a little wider than a plain circle), or to the text size.
+  function fitTo(badge, ref) {
+    badge.classList.add('xf-badge--fit');
+    const svg = ref && (ref.matches('svg') ? ref : ref.querySelector('svg'));
+    const h = svg ? svg.getBoundingClientRect().height : 0;
+    if (h) { const px = `${Math.round(h * 0.88)}px`; badge.style.width = px; badge.style.height = px; }
   }
 
   // Where the badge goes: after the verified check if one directly follows
@@ -154,7 +176,10 @@ window.XF = window.XF || {};
       if (entry && next.dataset.xfHandle === key && next.classList.contains(`xf-badge--${entry.flag}`)) return;
       next.remove();
     }
-    if (entry) at.insertAdjacentElement('afterend', makeBadge(entry));
+    if (!entry) return;
+    const badge = makeBadge(entry);
+    if (at !== h1) fitTo(badge, at);
+    at.insertAdjacentElement('afterend', badge);
   }
 
   function scan(root) {
