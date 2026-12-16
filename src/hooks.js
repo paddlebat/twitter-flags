@@ -52,7 +52,8 @@ window.XF = window.XF || {};
 
     // Unblock from a menu, or the red "Blocked" button on a profile header.
     const unblockEl = t.closest(sel.unblock) || t.closest(sel.profileUnblock)
-      || ((t.closest(sel.block) && isUndo(t.closest(sel.block))) ? t.closest(sel.block) : null);
+      || ((t.closest(sel.block) && isUndo(t.closest(sel.block))) ? t.closest(sel.block) : null)
+      || labelledRow(t, /^\s*unblock\s+@/i);
     if (unblockEl) {
       pendingUnblock = {
         handle: handleFromText(unblockEl.textContent) || ctxHandle() || profileHandleFromPage(),
@@ -69,7 +70,7 @@ window.XF = window.XF || {};
       return;
     }
 
-    const blockItem = t.closest(sel.block);
+    const blockItem = t.closest(sel.block) || labelledRow(t, /^\s*block\s+@/i);
     if (blockItem && !isUndo(blockItem)) {
       pendingBlock = {
         handle: handleFromText(blockItem.textContent) || ctxHandle(),
@@ -136,6 +137,9 @@ window.XF = window.XF || {};
     const r = t.closest('[role="menuitem"]');
     return r && re.test(r.textContent || '') ? r : null;
   };
+  // Redesign fallback: a menu row labelled "Block @x" / "Unmute @x" etc.
+  const actionRowByLabel = (node) => [...node.querySelectorAll('[role="menuitem"]')]
+    .find((r) => /^\s*(un)?(block|mute)\s+@/i.test(r.textContent || '')) || null;
   const isUndo = (el) => /^\s*un(block|mute)\b/i.test(el.textContent || '');
 
   function recordExistingAction(menu, handle) {
@@ -181,7 +185,7 @@ window.XF = window.XF || {};
   // layout, the bottom sheet that holds the same Block/Mute items.
   function injectMenuItem(dropdown) {
     if (dropdown.querySelector('[data-testid="xf-flag"]')) return;
-    const actionItem = dropdown.querySelector(sel.actionItems);
+    const actionItem = dropdown.querySelector(sel.actionItems) || actionRowByLabel(dropdown);
     if (!actionItem) return; // not a menu about another account
     const handle = handleFromText(actionItem.textContent) || ctxHandle();
     if (!handle) return;
@@ -189,7 +193,7 @@ window.XF = window.XF || {};
     const existing = XF.store.get(handle);
     const label = existing ? `Edit flag for @${handle}` : `Flag @${handle}`;
 
-    const template = dropdown.querySelector(sel.menuItem);
+    const template = dropdown.querySelector(sel.menuItem) || dropdown.querySelector('[role="menuitem"]');
     let item;
     if (template) {
       item = template.cloneNode(true);
@@ -238,9 +242,16 @@ window.XF = window.XF || {};
   // "Copy debug info" button. Lets us see phone markup without DevTools.
   const overlaySnapshots = [];
   function snapshotOverlay(node) {
+    // Old layout: overlays render in #layers. Redesign: portals appended to
+    // <body>, or anything holding a menu/dialog.
     const layers = document.querySelector(sel.layers);
-    if (!layers || !layers.contains(node)) return;
-    const rootEl = node.closest('#layers > *') || node;
+    let rootEl = null;
+    if (layers && layers.contains(node)) rootEl = node.closest('#layers > *') || node;
+    else if (node.parentElement === document.body) rootEl = node;
+    else if (node.matches('[role="menu"], [role="dialog"], [role="alertdialog"]') || node.querySelector('[role="menu"], [role="dialog"], [role="alertdialog"]')) {
+      rootEl = node.closest('[role="menu"], [role="dialog"], [role="alertdialog"]') || node;
+    }
+    if (!rootEl || rootEl.closest('#xf-root')) return;
     setTimeout(() => {
       if (!rootEl.isConnected) return;
       const lines = XF.dom.skeleton(rootEl);
@@ -251,6 +262,23 @@ window.XF = window.XF || {};
       overlaySnapshots.push({ at: new Date().toISOString(), path: location.pathname, text });
       if (overlaySnapshots.length > 6) overlaySnapshots.shift();
     }, 400);
+  }
+
+  // Outline of the page with each <article> reduced to one line, so the
+  // report shows the top bar, tabs, profile header and drawer button.
+  function trimArticles(root) {
+    const out = [];
+    // Indent only for elements that print, so wrapper divs don't push lines off-screen.
+    const walk = (el, depth) => {
+      if (out.length > 600 || depth > 40 || el.id === 'xf-root') return;
+      if (el.tagName === 'ARTICLE') { out.push(' '.repeat(depth) + '<article …>'); return; }
+      if (el.tagName === 'svg') return;
+      const line = XF.dom.skeleton(el, 0, [], 0)[0];
+      if (line) out.push(' '.repeat(depth) + line);
+      for (const c of el.children) walk(c, line ? depth + 1 : depth);
+    };
+    walk(root, 0);
+    return out;
   }
 
   function debugReport() {
@@ -269,7 +297,12 @@ window.XF = window.XF || {};
     parts.push(`Test ids: ${Object.entries(ids).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}×${n}`).join(' ')}`);
     parts.push(`Badges on page: ${document.querySelectorAll('.xf-badge').length}  nav item: ${!!document.getElementById('xf-nav-item')}`);
     const article = document.querySelector('article') || document.querySelector('[role="article"]');
-    if (article) parts.push('\n== first post ==\n' + XF.dom.skeleton(article, 0, [], 9).join('\n'));
+    if (article) parts.push('\n== first post ==\n' + XF.dom.skeleton(article, 0, [], 16).join('\n'));
+    // Page chrome (top bar, tabs, bottom bar) with posts collapsed.
+    const main = document.querySelector('#react-root') || document.body;
+    parts.push('\n== page outline (posts trimmed) ==\n' + trimArticles(main).join('\n'));
+    const flagged = [...document.querySelectorAll('a[href]')].find((a) => { const h = XF.dom.handleFromHref(a.href); return h && XF.store.get(h); });
+    parts.push(`Flagged account link on page: ${flagged ? flagged.getAttribute('href') : 'none'}`);
     const header = document.querySelector('header[role="banner"]');
     if (header) parts.push('\n== header[role=banner] ==\n' + XF.dom.skeleton(header, 0, [], 8).join('\n'));
     const ua = document.querySelector(sel.userActions);
@@ -292,7 +325,7 @@ window.XF = window.XF || {};
     try { snapshotOverlay(node); } catch (e) { /* ignore */ }
     // Any Block/Mute item appearing means a menu about another account opened
     // (desktop dropdown or mobile bottom sheet). Inject next to it.
-    const action = XF.store.isEnabled() && (node.matches(sel.actionItems) ? node : node.querySelector(sel.actionItems));
+    const action = XF.store.isEnabled() && (node.matches(sel.actionItems) ? node : node.querySelector(sel.actionItems) || actionRowByLabel(node));
     if (action) {
       const menu = action.closest('[role="menu"]') || action.closest(sel.dropdown) || action.parentElement;
       if (menu) { try { injectMenuItem(menu); } catch (e) { console.warn('[XF] menu inject', e); } }

@@ -4,7 +4,9 @@ window.XF = window.XF || {};
 (() => {
   const sel = {
     tweet: 'article[data-testid="tweet"]',
-    caret: '[data-testid="caret"]',               // "…" button on a tweet
+    // "…" button on a tweet. The 2026 mobile redesign has no testids: posts
+    // are <article> with id-suffixed parts (-author, -time, -text).
+    caret: '[data-testid="caret"], article button[aria-label="More"]',
     userActions: '[data-testid="userActions"]',   // "…" button on a profile header
     dropdown: '[data-testid="Dropdown"]',         // the opened menu
     menuItem: 'div[role="menuitem"]',
@@ -15,10 +17,10 @@ window.XF = window.XF || {};
     confirmDialog: '[data-testid="confirmationSheetDialog"]',
     confirmYes: '[data-testid="confirmationSheetConfirm"]',
     confirmNo: '[data-testid="confirmationSheetCancel"]',
-    tweetUserName: '[data-testid="User-Name"]',   // name + handle block in a tweet / quote
+    tweetUserName: '[data-testid="User-Name"], article [id$="-author"]',   // name + handle block in a tweet / quote
     profileUserName: '[data-testid="UserName"]',  // name + handle block in a profile header
     userCell: '[data-testid="UserCell"]',         // rows in follower lists, search people, who to follow
-    nameGroups: '[data-testid="User-Name"], [data-testid="UserName"], [data-testid="UserCell"]',
+    nameGroups: '[data-testid="User-Name"], [data-testid="UserName"], [data-testid="UserCell"], article [id$="-author"]',
     primaryNav: 'header[role="banner"] nav[role="navigation"]',   // left sidebar: Home, Explore, …
     navProfileLink: '[data-testid="AppTabBar_Profile_Link"]',    // template + insertion point
     navAnyLink: 'a[data-testid^="AppTabBar_"]',
@@ -85,7 +87,7 @@ window.XF = window.XF || {};
   function tweetUrlFromArticle(article) {
     if (!article) return '';
     const t = article.querySelector('a[href*="/status/"] time');
-    const a = t && t.closest('a');
+    const a = (t && t.closest('a')) || article.querySelector('a[href*="/status/"][id$="-time"]');
     if (a) {
       try { return new URL(a.getAttribute('href'), location.origin).href; } catch { /* fall through */ }
     }
@@ -120,6 +122,12 @@ window.XF = window.XF || {};
     const attrs = [];
     for (const a of ['data-testid', 'role', 'href', 'aria-label', 'id', 'type']) {
       if (el.hasAttribute(a)) attrs.push(`${a}="${el.getAttribute(a).slice(0, 80)}"`);
+    }
+    // Other data-*/aria-* attributes help once testids are gone.
+    for (const { name, value } of el.attributes) {
+      if ((name.startsWith('data-') || name.startsWith('aria-')) && !['data-testid', 'aria-label'].includes(name) && attrs.length < 8) {
+        attrs.push(`${name}="${value.slice(0, 40)}"`);
+      }
     }
     let own = '';
     for (const c of el.childNodes) {
