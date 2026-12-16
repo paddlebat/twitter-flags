@@ -140,10 +140,28 @@ window.XF = window.XF || {};
     return a;
   }
 
+  // Redesign profile header: the name is an <h1> with no name group or link.
+  function placeProfileName() {
+    if (document.querySelector(sel.profileUserName)) return;
+    const h = XF.dom.profileHandleFromPath();
+    const h1 = h && document.querySelector('main h1');
+    if (!h1 || h1.closest('article, [role="article"]')) return;
+    const key = norm(h);
+    const entry = XF.store.get(key);
+    const at = afterVerified(h1);
+    const next = at.nextElementSibling;
+    if (next && next.classList.contains('xf-badge')) {
+      if (entry && next.dataset.xfHandle === key && next.classList.contains(`xf-badge--${entry.flag}`)) return;
+      next.remove();
+    }
+    if (entry) at.insertAdjacentElement('afterend', makeBadge(entry));
+  }
+
   function scan(root) {
     if (!XF.store.isEnabled()) return;
     if (!root || root.nodeType !== 1) return;
     if (isOurs(root)) return;
+    try { placeProfileName(); } catch (e) { console.warn('[XF] profile name', e); }
     const groups = root.matches(sel.nameGroups) ? [root] : [];
     groups.push(...root.querySelectorAll(sel.nameGroups));
     for (const g of groups) { try { placeInGroup(g); } catch (e) { console.warn('[XF] badge group', e); } }

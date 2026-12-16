@@ -27,12 +27,14 @@ window.XF = window.XF || {};
     // Mobile account drawer (opened from the avatar). Its menu rows are links
     // with an icon svg; the first one is "Profile", which we insert after.
     // Later entries are fallbacks if that structure changes.
-    drawerLink: '[role="dialog"] a[href]:has(svg[data-testid="icon"]), a[data-testid="settings"], a[href="/i/bookmarks"], a[href="/settings"]',
+    drawerLink: '[role="dialog"] a[href]:has(svg[data-testid="icon"]), [role="dialog"] nav a[href]:has(svg[data-icon]), a[data-testid="settings"], a[href="/i/bookmarks"], a[href="/settings"]',
     actionItems: '[data-testid="block"], [data-testid="unblock"], [data-testid="mute"], [data-testid="unmute"]',
     layers: '#layers',
     // Profile header buttons on an account you already blocked/muted, e.g. "123-unblock".
-    profileUnblock: '[data-testid$="-unblock"]',
-    profileUnmute: '[data-testid$="-unmute"]',
+    profileUnblock: '[data-testid$="-unblock"], button[aria-label^="Unblock @"]',
+    profileUnmute: '[data-testid$="-unmute"], button[aria-label^="Unmute @"]',
+    // Follow/Unfollow in a profile header: the account is not blocked.
+    profileFollow: '[data-testid$="-follow"], [data-testid$="-unfollow"], button[aria-label^="Follow @"], button[aria-label^="Unfollow @"]',
   };
 
   // Top-level paths that look like handles but are not profiles.
@@ -76,6 +78,23 @@ window.XF = window.XF || {};
     if (!parts.length || parts.length > 2) return null;
     if (parts.length === 2 && !PROFILE_TABS.has(parts[1])) return null;
     return handleFromPath('/' + parts[0]);
+  }
+
+  // The "…" button in a profile header. Redesign: a "More" menu button in
+  // <main> that is not part of a post.
+  function profileActionsButton() {
+    const old = document.querySelector(sel.userActions);
+    if (old) return old;
+    if (!profileHandleFromPath()) return null;
+    for (const b of document.querySelectorAll('main button[aria-label="More"][aria-haspopup="menu"]')) {
+      if (!b.closest('article, [role="article"], [role="dialog"]')) return b;
+    }
+    return null;
+  }
+
+  // Leaf elements holding a menu/nav row's label text (span or div).
+  function labelLeaves(el) {
+    return [...el.querySelectorAll('span, div')].filter((s) => !s.children.length && s.textContent.trim());
   }
 
   function profileHandleFromPage() {
@@ -147,6 +166,6 @@ window.XF = window.XF || {};
 
   XF.dom = {
     sel, handleFromPath, handleFromHref, handleFromText,
-    profileHandleFromPath, profileHandleFromPage, tweetUrlFromArticle, isOurs, badgeSVG, skeleton,
+    profileHandleFromPath, profileHandleFromPage, profileActionsButton, labelLeaves, tweetUrlFromArticle, isOurs, badgeSVG, skeleton,
   };
 })();

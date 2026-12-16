@@ -48,7 +48,8 @@ window.XF = window.XF || {};
       ctx.at = Date.now();
       return;
     }
-    if (t.closest(sel.userActions)) {
+    const pab = XF.dom.profileActionsButton();
+    if (t.closest(sel.userActions) || (pab && pab.contains(t))) {
       ctx.article = null; ctx.source = 'profile'; ctx.at = Date.now();
       return;
     }
@@ -207,11 +208,11 @@ window.XF = window.XF || {};
         svg.setAttribute('viewBox', '0 0 24 24');
         svg.innerHTML = '<g><path d="M5 2h2v20H5z M7 3h11l-2.5 5 2.5 5H7z"></path></g>';
       }
-      const spans = [...item.querySelectorAll('span')].filter((s) => !s.children.length && s.textContent.trim());
+      const spans = XF.dom.labelLeaves(item);
       if (spans.length) {
         spans[0].textContent = label;
         for (const s of spans.slice(1)) s.remove();
-      } else {
+      } else if (!svg) {
         item.textContent = label;
       }
     } else {
@@ -314,7 +315,7 @@ window.XF = window.XF || {};
     parts.push(`Flagged account link on page: ${flagged ? flagged.getAttribute('href') : 'none'}`);
     const header = document.querySelector('header[role="banner"]');
     if (header) parts.push('\n== header[role=banner] ==\n' + XF.dom.skeleton(header, 0, [], 8).join('\n'));
-    const ua = document.querySelector(sel.userActions);
+    const ua = XF.dom.profileActionsButton();
     if (ua) {
       let box = ua;
       for (let i = 0; i < 4 && box.parentElement; i++) box = box.parentElement;
@@ -372,7 +373,7 @@ window.XF = window.XF || {};
       svg.setAttribute('viewBox', '0 0 24 24');
       svg.innerHTML = '<g><path d="M5 2h2v20H5z M7 3h11l-2.5 5 2.5 5H7z"></path></g>';
     }
-    const spans = [...item.querySelectorAll('span')].filter((s) => !s.children.length && s.textContent.trim());
+    const spans = XF.dom.labelLeaves(item);
     if (spans.length) {
       spans[0].textContent = label;
       for (const s of spans.slice(1)) s.remove();
@@ -386,9 +387,12 @@ window.XF = window.XF || {};
   // Mobile layout: the account drawer that slides in from the avatar. It is
   // rendered in #layers each time it opens, so this runs on every open.
   function injectDrawerItem(node) {
+    // Old layout: inside #layers. Redesign: a [role="dialog"] ("Account menu").
     const layers = document.querySelector(sel.layers);
-    if (!layers || !layers.contains(node)) return;
-    const scope = node.closest('#layers > *') || node;
+    let scope = null;
+    if (layers && layers.contains(node)) scope = node.closest('#layers > *') || node;
+    else scope = node.closest('[role="dialog"]') || node.querySelector('[role="dialog"]');
+    if (!scope) return;
     if (scope.querySelector('[data-testid="xf-drawer"]')) return;
     const template = scope.querySelector(sel.drawerLink);
     if (!template || template.closest(sel.primaryNav)) return;
@@ -418,7 +422,7 @@ window.XF = window.XF || {};
 
   function ensureProfileButton() {
     const pathHandle = profileHandleFromPath();
-    const actions = document.querySelector(sel.userActions);
+    const actions = XF.dom.profileActionsButton();
     const existingBtn = document.getElementById('xf-profile-btn');
     if (!XF.store.isEnabled() || !pathHandle || !actions) { if (existingBtn) existingBtn.remove(); return; }
     const handle = profileHandleFromPage() || pathHandle;
@@ -428,7 +432,7 @@ window.XF = window.XF || {};
     if (headerRow) {
       const isBlocked = !!headerRow.querySelector(sel.profileUnblock);
       // A Follow/Unfollow button in the header means the account is not blocked.
-      if (!isBlocked && headerRow.querySelector('[data-testid$="-follow"], [data-testid$="-unfollow"]')) {
+      if (!isBlocked && headerRow.querySelector(sel.profileFollow)) {
         resetAction(handle, 'blocked', true);
       }
       recordState(handle, isBlocked, !!headerRow.querySelector(sel.profileUnmute));
