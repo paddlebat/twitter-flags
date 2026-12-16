@@ -37,6 +37,9 @@ window.XF = window.XF || {};
     if (!XF.store.isEnabled()) return;
     const t = e.target instanceof Element ? e.target : null;
     if (!t || isOurs(t)) return;
+    // Redesign menus/drawers may not show up as fresh nodes; snapshot
+    // whatever popup is open shortly after its trigger is tapped.
+    if (t.closest('[aria-haspopup], [aria-expanded]')) setTimeout(snapshotOpenPopups, 500);
 
     const caret = t.closest(sel.caret);
     if (caret) {
@@ -252,16 +255,7 @@ window.XF = window.XF || {};
       rootEl = node.closest('[role="menu"], [role="dialog"], [role="alertdialog"]') || node;
     }
     if (!rootEl || rootEl.closest('#xf-root')) return;
-    setTimeout(() => {
-      if (!rootEl.isConnected) return;
-      const lines = XF.dom.skeleton(rootEl);
-      if (lines.length < 3) return;
-      const text = lines.join('\n');
-      const last = overlaySnapshots[overlaySnapshots.length - 1];
-      if (last && last.text === text) return;
-      overlaySnapshots.push({ at: new Date().toISOString(), path: location.pathname, text });
-      if (overlaySnapshots.length > 6) overlaySnapshots.shift();
-    }, 400);
+    setTimeout(() => { if (rootEl.isConnected) recordSnapshot(rootEl); }, 400);
   }
 
   // Outline of the page with each <article> reduced to one line, so the
@@ -279,6 +273,21 @@ window.XF = window.XF || {};
     };
     walk(root, 0);
     return out;
+  }
+
+  function snapshotOpenPopups() {
+    for (const m of document.querySelectorAll('[role="menu"], [role="dialog"], [role="alertdialog"]')) {
+      if (isOurs(m) || !m.getClientRects().length) continue;
+      recordSnapshot(m);
+    }
+  }
+  function recordSnapshot(rootEl) {
+    const lines = XF.dom.skeleton(rootEl);
+    if (lines.length < 3) return;
+    const text = lines.join('\n');
+    if (overlaySnapshots.some((o) => o.text === text)) return;
+    overlaySnapshots.push({ at: new Date().toISOString(), path: location.pathname, text });
+    if (overlaySnapshots.length > 6) overlaySnapshots.shift();
   }
 
   function debugReport() {

@@ -98,15 +98,46 @@ window.XF = window.XF || {};
     const h = handleFromHref(a.href);
     if (!h) return;
     if (a.querySelector('img') || !a.textContent.trim()) return;
+    // 2026 mobile redesign: posts have a name link and an "@handle" link
+    // with no wrapping name group. Badge only the name link.
+    if (a.textContent.trim().startsWith('@') && nameLinkNear(a, h)) return;
     const key = norm(h);
     const entry = XF.store.get(key);
-    const next = a.nextElementSibling;
+    const at = afterVerified(a);
+    const next = at.nextElementSibling;
     if (next && next.classList.contains('xf-badge')) {
       if (entry && next.dataset.xfHandle === key && next.classList.contains(`xf-badge--${entry.flag}`)) return;
       next.remove();
     }
     if (!entry) return;
-    a.insertAdjacentElement('afterend', makeBadge(entry));
+    at.insertAdjacentElement('afterend', makeBadge(entry));
+  }
+
+  // A display-name link for the same handle within a few levels up.
+  function nameLinkNear(a, h) {
+    const key = h.toLowerCase();
+    let p = a.parentElement;
+    for (let i = 0; i < 4 && p; i++, p = p.parentElement) {
+      for (const o of p.querySelectorAll('a[href]')) {
+        if (o === a || o.querySelector('img')) continue;
+        const t = o.textContent.trim();
+        if (t && !t.startsWith('@') && (handleFromHref(o.href) || '').toLowerCase() === key) return true;
+      }
+    }
+    return false;
+  }
+
+  // Where the badge goes: after the verified check if one directly follows
+  // the name link (redesign puts it in a sibling wrapper), else after the link.
+  function afterVerified(a) {
+    const parent = a.parentElement;
+    if (!parent) return a;
+    for (let sib = a.nextElementSibling; sib; sib = sib.nextElementSibling) {
+      if (sib.classList.contains('xf-badge')) continue;
+      if (sib.matches('[aria-label="Verified account"]') || sib.querySelector('[aria-label="Verified account"]')) return sib;
+      break;
+    }
+    return a;
   }
 
   function scan(root) {
