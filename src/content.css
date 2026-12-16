@@ -54,6 +54,7 @@
   color: #0f1419;
   cursor: pointer;
 }
+.xf-profile-btn--fit { margin: 0; flex-shrink: 0; align-self: center; }
 .xf-profile-btn:hover { background: rgba(15, 20, 25, 0.1); }
 html.xf-dark .xf-profile-btn { border-color: #536471; color: #eff3f4; }
 html.xf-dark .xf-profile-btn:hover { background: rgba(239, 243, 244, 0.1); }

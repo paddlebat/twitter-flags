@@ -454,7 +454,11 @@ window.XF = window.XF || {};
     }
     const entry = XF.store.get(handle);
     const flag = entry ? entry.flag : '';
-    if (existingBtn && existingBtn.isConnected && existingBtn.nextElementSibling === actions
+    // Insert beside the outermost wrapper that holds only the "…" button,
+    // so the flag button is a sibling in X's flex row.
+    let slot = actions;
+    while (slot.parentElement && slot.parentElement.children.length === 1 && !slot.parentElement.matches('main')) slot = slot.parentElement;
+    if (existingBtn && existingBtn.isConnected && existingBtn.nextElementSibling === slot
         && existingBtn.dataset.handle === norm(handle) && existingBtn.dataset.flag === flag) return;
     if (existingBtn) existingBtn.remove();
 
@@ -473,7 +477,13 @@ window.XF = window.XF || {};
       e.stopPropagation();
       XF.ui.openModal({ handle, mode: 'flag', existing: XF.store.get(handle) });
     }, true);
-    actions.parentNode.insertBefore(btn, actions);
+    // Redesign: match the "…" button's size and drop the old layout's margin.
+    if (!actions.matches(sel.userActions)) {
+      const r = actions.getBoundingClientRect();
+      btn.classList.add('xf-profile-btn--fit');
+      if (r.width && r.height) { btn.style.width = `${Math.round(r.width)}px`; btn.style.height = `${Math.round(r.height)}px`; }
+    }
+    slot.parentNode.insertBefore(btn, slot);
   }
 
   // "Flags" entry in the left sidebar nav, cloned from the Profile link so it
