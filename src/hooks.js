@@ -259,6 +259,17 @@ window.XF = window.XF || {};
     parts.push(`UA: ${navigator.userAgent}`);
     parts.push(`Viewport: ${innerWidth}x${innerHeight}  path: ${location.pathname}`);
     parts.push(`Sidebar nav: ${!!document.querySelector(sel.primaryNav)}  BottomBar: ${!!document.querySelector('[data-testid="BottomBar"]')}  drawerOk: ${drawerKnownGood()}`);
+    // Which of X's test ids are on the page, to spot renamed ones after a redesign.
+    const ids = {};
+    for (const el of document.querySelectorAll('[data-testid]')) {
+      if (isOurs(el)) continue;
+      const id = el.getAttribute('data-testid').replace(/^\d+-/, 'N-');
+      ids[id] = (ids[id] || 0) + 1;
+    }
+    parts.push(`Test ids: ${Object.entries(ids).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}×${n}`).join(' ')}`);
+    parts.push(`Badges on page: ${document.querySelectorAll('.xf-badge').length}  nav item: ${!!document.getElementById('xf-nav-item')}`);
+    const article = document.querySelector('article') || document.querySelector('[role="article"]');
+    if (article) parts.push('\n== first post ==\n' + XF.dom.skeleton(article, 0, [], 9).join('\n'));
     const header = document.querySelector('header[role="banner"]');
     if (header) parts.push('\n== header[role=banner] ==\n' + XF.dom.skeleton(header, 0, [], 8).join('\n'));
     const ua = document.querySelector(sel.userActions);

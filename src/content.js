@@ -63,6 +63,16 @@
     XF.hooks.ensureProfileButton();
   });
 
+  // Fallback way in if X's layout changes and the Flags entries disappear:
+  // open any x.com page with #flags on the end.
+  const openFromHash = () => {
+    if (location.hash !== '#flags') return;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    XF.ui.openManager();
+  };
+  openFromHash();
+  window.addEventListener('hashchange', openFromHash);
+
   // Catch in-place React updates that reuse nodes without adding any.
   setInterval(fullPass, 3000);
 
