@@ -76,11 +76,17 @@ window.XF = window.XF || {};
 
     const blockItem = t.closest(sel.block) || labelledRow(t, /^\s*block\s+@/i);
     if (blockItem && !isUndo(blockItem)) {
-      pendingBlock = {
+      const p = pendingBlock = {
         handle: handleFromText(blockItem.textContent) || ctxHandle(),
         link: ctxLink(),
         at: Date.now(),
       };
+      // If no confirmation dialog shows up, X blocked straight away.
+      setTimeout(() => {
+        if (pendingBlock !== p || !p.handle || confirmDialogOpen()) return;
+        pendingBlock = null;
+        XF.ui.openModal({ handle: p.handle, mode: 'block', link: p.link });
+      }, 900);
       return;
     }
 
@@ -93,7 +99,7 @@ window.XF = window.XF || {};
       return;
     }
 
-    if (t.closest(sel.confirmYes)) {
+    if (t.closest(sel.confirmYes) || dialogButton(t, /^(un)?block(\s+@\w+)?$/i)) {
       const u = pendingUnblock;
       pendingUnblock = null;
       if (u && u.handle && Date.now() - u.at < 120000) {
@@ -108,7 +114,7 @@ window.XF = window.XF || {};
       }
       return;
     }
-    if (t.closest(sel.confirmNo)) {
+    if (t.closest(sel.confirmNo) || dialogButton(t, /^cancel$/i)) {
       pendingBlock = null;
       pendingUnblock = null;
     }
@@ -144,6 +150,15 @@ window.XF = window.XF || {};
   // Redesign fallback: a menu row labelled "Block @x" / "Unmute @x" etc.
   const actionRowByLabel = (node) => [...node.querySelectorAll('[role="menuitem"]')]
     .find((r) => /^\s*(un)?(block|mute)\s+@/i.test(r.textContent || '')) || null;
+  // Redesign confirm dialogs have no testids: match the button label.
+  const dialogButton = (t, re) => {
+    const b = t.closest('button');
+    return b && b.closest('[role="dialog"], [role="alertdialog"]') && re.test((b.textContent || '').trim()) ? b : null;
+  };
+  // Any visible dialog after tapping Block is taken to be X's confirmation.
+  const confirmDialogOpen = () => !!document.querySelector(sel.confirmDialog)
+    || [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')]
+      .some((d) => !isOurs(d) && d.getClientRects().length);
   const isUndo = (el) => /^\s*un(block|mute)\b/i.test(el.textContent || '');
 
   function recordExistingAction(menu, handle) {
